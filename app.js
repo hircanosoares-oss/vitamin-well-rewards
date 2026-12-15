@@ -4,7 +4,7 @@
 
   Data gemmes kun i browserens localStorage på den enkelte telefon.
   Datamodellen følger samme tabeller som projektets ER-diagram:
-  member, brand, product, registration, point_entry, reward, redemption, consent_event.
+  member, brand, product, product_code, registration, point_entry, reward, redemption, consent_event.
 */
 (() => {
   "use strict";
@@ -17,17 +17,27 @@
     { id: 4, name: "NOBE" },
   ];
 
-  // Produkter identificeres ved deres stregkode (EAN-13).
-  // De to første er rigtige NOCCO-stregkoder (kilde: DTU Fødevareinstituttet 2025, bilag).
-  // De fire 200-koder er fiktive testkoder (200-serien er reserveret til intern brug) og findes i testkoder.html.
+  // Ét produkt pr. mærke med pointværdi.
   const PRODUCTS = [
-    { ean: "7340131602593", brandId: 1, name: "NOCCO Blood Orange", points: 50 },
-    { ean: "7340131605129", brandId: 1, name: "NOCCO Focus Grand Sour", points: 50 },
-    { ean: "2004100000012", brandId: 1, name: "NOCCO testdåse", points: 50 },
-    { ean: "2004200000028", brandId: 2, name: "Barebells testbar", points: 50 },
-    { ean: "2004300000034", brandId: 3, name: "Vitamin Well testflaske", points: 40 },
-    { ean: "2004400000040", brandId: 4, name: "NOBE testflaske", points: 40 },
+    { id: 1, brandId: 1, name: "NOCCO", points: 50 },
+    { id: 2, brandId: 2, name: "Barebells", points: 50 },
+    { id: 3, brandId: 3, name: "Vitamin Well", points: 40 },
+    { id: 4, brandId: 4, name: "NOBE", points: 40 },
   ];
+
+  // Unikke koder under dåsen/indpakningen (product_code i ER-diagrammet).
+  // Hver kode hører til ét produkt og kan kun bruges én gang.
+  // Fiktive testkoder: de findes som QR-koder i testkoder.html.
+  const PRODUCT_CODES = new Map([
+    ["NCHW-GQ49", 1], ["NC6R-AFHU", 1], ["NCG6-A9WP", 1], ["NC3S-YY2E", 1], ["NCXF-UU7K", 1],
+    ["NCVB-ZZ75", 1], ["NCF3-9H59", 1], ["NC3S-48BQ", 1], ["NCJD-G58K", 1], ["NC8Q-H78S", 1],
+    ["BB3V-835N", 2], ["BBUT-ACK7", 2], ["BB9Z-NS97", 2], ["BB95-CUW7", 2], ["BBG6-S6M5", 2],
+    ["BB8E-T9ZG", 2], ["BBN4-K6AF", 2], ["BBA6-FNRH", 2], ["BBCT-YKAW", 2], ["BB9J-Q8JU", 2],
+    ["VWF4-LJV4", 3], ["VW2K-N2AG", 3], ["VW2E-DYYB", 3], ["VWB8-WV6W", 3], ["VWH9-7LKP", 3],
+    ["VW5X-7QE3", 3], ["VWCN-MCD6", 3], ["VWN8-BJPJ", 3], ["VWLM-2T54", 3], ["VWF2-VMYM", 3],
+    ["NBS7-94U7", 4], ["NBMW-86HT", 4], ["NBGP-QAF7", 4], ["NBX4-MBYL", 4], ["NBYP-HTPU", 4],
+    ["NBTJ-GSG5", 4], ["NBLG-DYMG", 4], ["NBWT-EUWL", 4], ["NBSS-EA4S", 4], ["NB4A-DGRB", 4],
+  ]);
 
   const REWARDS = [
     { id: 1, brandId: 3, name: "Gratis Vitamin Well", points: 400 },
@@ -37,8 +47,6 @@
   ];
 
   const WELCOME_BONUS = 100;
-  const DAILY_LIMIT = 5;
-  const SAME_PRODUCT_COOLDOWN_MS = 60 * 1000;
   const STORE_KEY = "vwr-prototype-v1";
 
   // ---------- Lager (localStorage) ----------
@@ -67,7 +75,7 @@
   function newDb(name, marketing) {
     const memberId = uid();
     return {
-      member: { id: memberId, name, adult: true, createdAt: nowIso(), goalRewardId: 3, testMode: false },
+      member: { id: memberId, name, adult: true, createdAt: nowIso(), goalRewardId: 3 },
       consent_event: [{ id: uid(), marketing: !!marketing, at: nowIso() }],
       registration: [],
       redemption: [],
@@ -82,23 +90,27 @@
   const marketingConsent = () => db.consent_event.at(-1)?.marketing ?? false;
 
   // ---------- Forretningsregler ----------
-  function registerScan(rawCode) {
-    const code = String(rawCode).replace(/\D/g, "");
-    const product = PRODUCTS.find(p => p.ean === code);
-    if (!product) {
-      return { ok: false, title: "Vi kender ikke den stregkode", text: "Kun NOCCO, Barebells, Vitamin Well og NOBE giver point. Tjek, at hele stregkoden er med, og prøv igen." };
+  // Gør koden ens uanset store/små bogstaver, mellemrum og bindestreger.
+  // Hvis en QR-kode indeholder et link (fx https://…?code=NCHW-GQ49), bruges kun koden.
+  function normalizeCode(raw) {
+    let text = String(raw).trim();
+    const m = text.match(/[?&]code=([^&#]+)/i);
+    if (m) text = decodeURIComponent(m[1]);
+    const clean = text.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    return clean.length === 8 ? clean.slice(0, 4) + "-" + clean.slice(4) : clean;
+  }
+
+  function registerCode(raw) {
+    const code = normalizeCode(raw);
+    const productId = PRODUCT_CODES.get(code);
+    if (!productId) {
+      return { ok: false, title: "Koden findes ikke", text: "Tjek, at du har skrevet alle 8 tegn rigtigt. Koden står under dåsen eller inde i indpakningen." };
     }
-    const now = Date.now();
-    const last = [...db.registration].reverse().find(r => r.ean === code);
-    if (last && now - Date.parse(last.at) < SAME_PRODUCT_COOLDOWN_MS) {
-      return { ok: false, title: "Allerede registreret", text: `${product.name} er lige blevet scannet. Vent et minut, hvis du har købt en til.` };
+    if (db.registration.some(r => r.code === code)) {
+      return { ok: false, title: "Koden er allerede brugt", text: "Hver kode giver kun point én gang." };
     }
-    const today = new Date().toDateString();
-    const todayCount = db.registration.filter(r => new Date(r.at).toDateString() === today).length;
-    if (!db.member.testMode && todayCount >= DAILY_LIMIT) {
-      return { ok: false, title: "Dagens grænse er nået", text: `Du kan scanne ${DAILY_LIMIT} produkter om dagen. Scan igen i morgen.` };
-    }
-    const reg = { id: uid(), ean: code, productName: product.name, brandId: product.brandId, at: nowIso() };
+    const product = PRODUCTS.find(p => p.id === productId);
+    const reg = { id: uid(), code, productId, productName: product.name, at: nowIso() };
     db.registration.push(reg);
     db.point_entry.push({ id: uid(), delta: product.points, registrationId: reg.id, reason: product.name, at: reg.at });
     save(db);
@@ -257,7 +269,6 @@
     $("profile-since").textContent = fmtDay(db.member.createdAt);
     $("profile-scans").textContent = db.registration.length;
     $("profile-marketing").checked = marketingConsent();
-    $("profile-testmode").checked = !!db.member.testMode;
   }
 
   function setGoal(id) {
@@ -296,7 +307,7 @@
   }
 
   function afterScan(code) {
-    const res = registerScan(code);
+    const res = registerCode(code);
     if (!res.ok) {
       dialog([el("h2", {}, res.title), el("p", {}, res.text)], "Prøv igen");
       return false;
@@ -305,7 +316,7 @@
     const missing = Math.max(goal.points - balance(), 0);
     dialog([
       el("h2", {}, `+${res.product.points} point`),
-      el("p", {}, `${res.product.name} er registreret. Du har nu ${balance()} point.`),
+      el("p", {}, `Koden fra ${res.product.name} er registreret. Du har nu ${balance()} point.`),
       el("p", {}, missing === 0 ? `Du har nok til ${lc(goal.name)}. Hent det under Belønninger.` : `${missing} point til ${lc(goal.name)}.`),
     ], "Fedt");
     $("dialog").addEventListener("close", () => go("home"), { once: true });
@@ -324,7 +335,7 @@
     if (!libPromise) {
       libPromise = new Promise((resolve, reject) => {
         const s = document.createElement("script");
-        s.src = "vendor/html5-qrcode.min.js";
+        s.src = "html5-qrcode.min.js";
         s.onload = resolve;
         s.onerror = () => { libPromise = null; reject(new Error("load")); };
         document.head.append(s);
@@ -337,7 +348,7 @@
     const status = $("camera-status");
     status.textContent = "Starter kamera …";
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-      status.textContent = "Kameraet kræver en sikker forbindelse (https). Indtast stregkoden nedenfor.";
+      status.textContent = "Kameraet kræver en sikker forbindelse (https). Indtast koden nedenfor.";
       return;
     }
     try {
@@ -345,13 +356,13 @@
       if (current !== "scan") return;
       const F = window.Html5QrcodeSupportedFormats;
       scanner = new window.Html5Qrcode("reader", {
-        formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.QR_CODE],
+        formatsToSupport: [F.QR_CODE, F.DATA_MATRIX],
         experimentalFeatures: { useBarCodeDetectorIfSupported: true },
         verbose: false,
       });
       await scanner.start(
         { facingMode: "environment" },
-        { fps: 12, qrbox: (w, h) => ({ width: Math.floor(w * 0.76), height: Math.floor(h * 0.24) }) },
+        { fps: 12, qrbox: (w, h) => { const size = Math.floor(Math.min(w, h) * 0.62); return { width: size, height: size }; } },
         text => {
           if (handling) return;
           if (text === ignoreCode && Date.now() < ignoreUntil) return;
@@ -361,7 +372,7 @@
             const ok = afterScan(text);
             handling = false;
             if (!ok) $("dialog").addEventListener("close", () => {
-              // Undgå at samme stregkode bliver læst igen med det samme, mens brugeren stadig holder produktet op.
+              // Undgå at samme kode bliver læst igen med det samme, mens brugeren stadig holder produktet op.
               ignoreCode = text;
               ignoreUntil = Date.now() + 4000;
               if (current === "scan") startCamera();
@@ -370,9 +381,9 @@
         },
         () => {}
       );
-      status.textContent = "Leder efter en stregkode …";
+      status.textContent = "Leder efter en kode …";
     } catch (e) {
-      status.textContent = "Kameraet kunne ikke starte. Giv adgang til kameraet i browseren, eller indtast stregkoden nedenfor.";
+      status.textContent = "Kameraet kunne ikke starte. Giv adgang til kameraet i browseren, eller indtast koden nedenfor.";
     }
   }
 
@@ -403,7 +414,7 @@
   $("manual-form").addEventListener("submit", e => {
     e.preventDefault();
     const v = $("manual-code").value.trim();
-    if (!/^\d{8,13}$/.test(v)) { toast("Skriv de 8–13 cifre under stregkoden"); return; }
+    if (normalizeCode(v).replace("-", "").length !== 8) { toast("Koden har 8 tegn, fx NCHW-GQ49"); return; }
     stopCamera().then(() => { if (afterScan(v)) $("manual-code").value = ""; });
   });
 
@@ -411,10 +422,6 @@
     db.consent_event.push({ id: uid(), marketing: e.target.checked, at: nowIso() });
     save(db);
     toast(e.target.checked ? "Du får tilbud og nyheder" : "Du får ikke længere tilbud og nyheder");
-  });
-  $("profile-testmode").addEventListener("change", e => {
-    db.member.testMode = e.target.checked;
-    save(db);
   });
   $("profile-reset").addEventListener("click", () => {
     if (!confirm("Slet alle dine point, scanninger og kuponer på denne telefon?")) return;

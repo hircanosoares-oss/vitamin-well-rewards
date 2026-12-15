@@ -7,51 +7,39 @@
 <link rel="stylesheet" href="styles.css">
 <style>
   body{background:var(--white)}
-  .sheet{max-width:820px;margin:0 auto;padding:28px 22px 60px}
-  .codes{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;margin-top:22px}
-  figure{margin:0;border:2px solid var(--line);border-radius:20px;padding:18px;text-align:center;break-inside:avoid}
-  figure svg{width:100%;max-width:220px;height:auto}
-  figcaption{font-weight:600;margin-top:8px}
-  figcaption small{display:block;font-weight:400;color:var(--ink-soft)}
-  @media print{.no-print{display:none}figure{border-color:#999}}
+  .sheet{max-width:900px;margin:0 auto;padding:28px 22px 60px}
+  .brand{margin:30px 0 10px;font-size:22px;font-weight:800}
+  .codes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  figure{margin:0;border:2px dashed var(--line);border-radius:16px;padding:14px 12px 10px;text-align:center;break-inside:avoid}
+  figure svg{width:100%;max-width:120px;height:auto;display:block;margin:0 auto}
+  figcaption{font-weight:800;font-size:17px;letter-spacing:.06em;margin-top:8px}
+  figcaption small{display:block;font-weight:400;font-size:13px;letter-spacing:0;color:var(--ink-soft)}
+  @media print{.no-print{display:none}.sheet{padding:0}figure{border-color:#999}.brand{margin-top:16px}}
 </style>
 </head>
 <body>
 <main class="sheet">
   <h1 class="page-title">Testkoder til brugertest</h1>
-  <p class="lead">Vis siden på en computer eller print den, og scan koderne med appen på en telefon. De fire testkoder er fiktive. De to sidste er rigtige NOCCO-stregkoder, så en rigtig dåse også virker.</p>
+  <p class="lead">Sådan ser koden under dåsen ud. Vis siden på en computer, eller print den og klip kortene ud. Testpersonerne scanner QR-koden eller skriver de 8 tegn i appen. Hver kode giver kun point én gang pr. telefon.</p>
   <button class="btn btn-secondary no-print" type="button" onclick="print()">Print siden</button>
-  <div class="codes" id="codes"></div>
+  <div id="codes"></div>
 </main>
+<script src="qrcode-generator.js"></script>
 <script>
-  // EAN-13-tegning som SVG
-  const L=["0001101","0011001","0010011","0111101","0100011","0110001","0101111","0111011","0110111","0001011"];
-  const R=L.map(c=>[...c].map(b=>b==="0"?"1":"0").join(""));
-  const G=R.map(c=>[...c].reverse().join(""));
-  const PARITY=["LLLLLL","LLGLGG","LLGGLG","LLGGGL","LGLLGG","LGGLLG","LGGGLG","LGLGGL","LGLGLG","LGGLGL"];
-  function ean13(code){
-    const d=[...code].map(Number);const par=PARITY[d[0]];
-    let bits="101";
-    for(let i=1;i<=6;i++)bits+=(par[i-1]==="L"?L:G)[d[i]];
-    bits+="01010";
-    for(let i=7;i<=12;i++)bits+=R[d[i]];
-    bits+="101";
-    const quiet=9,w=bits.length+quiet*2,h=70;
-    const guard=new Set([0,1,2,45,46,47,48,49,92,93,94]);
-    let rects="";
-    [...bits].forEach((b,i)=>{if(b==="1")rects+=`<rect x="${i+quiet}" y="0" width="1" height="${guard.has(i)?h+6:h}"/>`});
-    const t=(s,x)=>`<text x="${x}" y="${h+15}" font-size="11" text-anchor="middle" font-family="system-ui">${s}</text>`;
-    return `<svg viewBox="0 0 ${w} ${h+18}" role="img" aria-label="Stregkode ${code}"><g fill="#13213A">${rects}</g>${t(code[0],quiet-4)}${t(code.slice(1,7),quiet+24)}${t(code.slice(7),quiet+70)}</svg>`;
-  }
-  const items=[
-    ["2004100000012","NOCCO testdåse","50 point"],
-    ["2004200000028","Barebells testbar","50 point"],
-    ["2004300000034","Vitamin Well testflaske","40 point"],
-    ["2004400000040","NOBE testflaske","40 point"],
-    ["7340131602593","NOCCO Blood Orange","Rigtig stregkode, 50 point"],
-    ["7340131605129","NOCCO Focus Grand Sour","Rigtig stregkode, 50 point"],
+  const GROUPS = [
+    ["NOCCO", 50, ["NCHW-GQ49","NC6R-AFHU","NCG6-A9WP","NC3S-YY2E","NCXF-UU7K","NCVB-ZZ75","NCF3-9H59","NC3S-48BQ","NCJD-G58K","NC8Q-H78S"]],
+    ["Barebells", 50, ["BB3V-835N","BBUT-ACK7","BB9Z-NS97","BB95-CUW7","BBG6-S6M5","BB8E-T9ZG","BBN4-K6AF","BBA6-FNRH","BBCT-YKAW","BB9J-Q8JU"]],
+    ["Vitamin Well", 40, ["VWF4-LJV4","VW2K-N2AG","VW2E-DYYB","VWB8-WV6W","VWH9-7LKP","VW5X-7QE3","VWCN-MCD6","VWN8-BJPJ","VWLM-2T54","VWF2-VMYM"]],
+    ["NOBE", 40, ["NBS7-94U7","NBMW-86HT","NBGP-QAF7","NBX4-MBYL","NBYP-HTPU","NBTJ-GSG5","NBLG-DYMG","NBWT-EUWL","NBSS-EA4S","NB4A-DGRB"]],
   ];
-  document.getElementById("codes").innerHTML=items.map(([c,n,p])=>`<figure>${ean13(c)}<figcaption>${n}<small>${p}</small></figcaption></figure>`).join("");
+  function qrSvg(text){
+    const q = qrcode(0, "M"); q.addData(text); q.make();
+    return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true, alt: "QR-kode " + text });
+  }
+  document.getElementById("codes").innerHTML = GROUPS.map(([brand, pts, codes]) =>
+    `<h2 class="brand">${brand}, ${pts} point pr. kode</h2><div class="codes">` +
+    codes.map(c => `<figure>${qrSvg(c)}<figcaption>${c}<small>${brand}</small></figcaption></figure>`).join("") +
+    `</div>`).join("");
 </script>
 </body>
 </html>

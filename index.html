@@ -18,7 +18,7 @@
     <div class="start-can" aria-hidden="true">
       <svg viewBox="0 0 120 200" class="can can-hero"><use href="#can-shape"/></svg>
     </div>
-    <h1 class="start-title">Scan det, du køber. Drik det gratis næste gang.</h1>
+    <h1 class="start-title">Scan koden under dåsen. Drik den næste gratis.</h1>
     <p class="lead">Få point for NOCCO, Barebells, Vitamin Well og NOBE. Når du har nok, får du et produkt gratis.</p>
     <form id="start-form" class="stack" novalidate>
       <label class="field">
@@ -72,16 +72,16 @@
 
   <!-- Scan -->
   <section id="view-scan" class="view" hidden>
-    <header class="top"><h1 class="page-title">Scan stregkoden</h1></header>
-    <p class="lead">Hold stregkoden på dåsen eller indpakningen inden for rammen.</p>
+    <header class="top"><h1 class="page-title">Scan koden</h1></header>
+    <p class="lead">Vend dåsen, eller kig inde i indpakningen. Hold QR-koden inden for rammen.</p>
     <div class="camera" id="camera">
       <div id="reader" class="reader"></div>
       <p id="camera-status" class="camera-status">Starter kamera …</p>
     </div>
     <details class="manual">
-      <summary>Indtast stregkoden i stedet</summary>
+      <summary>Skriv koden i stedet</summary>
       <form id="manual-form" class="row-form">
-        <input id="manual-code" inputmode="numeric" pattern="[0-9]{8,13}" maxlength="13" placeholder="13 cifre under stregkoden" aria-label="Stregkode">
+        <input id="manual-code" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="12" placeholder="Fx NCHW-GQ49" aria-label="Kode under dåsen">
         <button class="btn btn-secondary" type="submit">Tilføj</button>
       </form>
     </details>
@@ -103,7 +103,7 @@
     <dl class="facts">
       <div><dt>Navn</dt><dd id="profile-name"></dd></div>
       <div><dt>Medlem siden</dt><dd id="profile-since"></dd></div>
-      <div><dt>Scanninger i alt</dt><dd id="profile-scans"></dd></div>
+      <div><dt>Koder brugt</dt><dd id="profile-scans"></dd></div>
     </dl>
     <label class="check">
       <input id="profile-marketing" type="checkbox">
@@ -111,15 +111,10 @@
     </label>
     <h2 class="section-title">Sådan virker det</h2>
     <ul class="rules">
-      <li>Hvert produkt giver point: NOCCO og Barebells 50 point, Vitamin Well og NOBE 40 point.</li>
-      <li>Du kan scanne op til 5 produkter om dagen.</li>
-      <li>Det samme produkt kan ikke scannes to gange inden for et minut.</li>
+      <li>Under hver dåse eller inde i hver indpakning står en unik kode på 8 tegn, også som QR-kode.</li>
+      <li>NOCCO og Barebells giver 50 point, Vitamin Well og NOBE 40 point.</li>
+      <li>Hver kode giver kun point én gang.</li>
     </ul>
-    <h2 class="section-title">Brugertest</h2>
-    <label class="check">
-      <input id="profile-testmode" type="checkbox">
-      <span>Testtilstand: ingen daglig grænse</span>
-    </label>
     <button class="btn btn-danger" id="profile-reset" type="button">Slet mine data og start forfra</button>
     <p class="fine">Koncept til et bachelorprojekt. Ikke en officiel Vitamin Well-app. Kuponerne kan ikke bruges i butikker.</p>
   </section>

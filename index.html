@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#EDF1F4">
+<title>Vitamin Well Rewards – koncept</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+
+  <!-- Onboarding -->
+  <section id="view-start" class="view start" hidden>
+    <div class="start-can" aria-hidden="true">
+      <svg viewBox="0 0 120 200" class="can can-hero"><use href="#can-shape"/></svg>
+    </div>
+    <h1 class="start-title">Scan det, du køber. Drik det gratis næste gang.</h1>
+    <p class="lead">Få point for NOCCO, Barebells, Vitamin Well og NOBE. Når du har nok, får du et produkt gratis.</p>
+    <form id="start-form" class="stack" novalidate>
+      <label class="field">
+        <span>Fornavn</span>
+        <input id="start-name" autocomplete="given-name" maxlength="30" required>
+      </label>
+      <label class="check">
+        <input id="start-adult" type="checkbox" required>
+        <span>Jeg er fyldt 18 år</span>
+      </label>
+      <label class="check">
+        <input id="start-marketing" type="checkbox">
+        <span>Send mig gerne tilbud og nyheder (kan altid slås fra)</span>
+      </label>
+      <p class="fine">Vi gemmer dit fornavn og dine scanninger. I denne prototype bliver alt kun gemt på din telefon.</p>
+      <p id="start-error" class="error" role="alert" hidden></p>
+      <button class="btn btn-primary" type="submit">Kom i gang og få 100 point</button>
+    </form>
+  </section>
+
+  <!-- Hjem -->
+  <section id="view-home" class="view" hidden>
+    <header class="top">
+      <p class="hello" id="home-hello">Hej</p>
+    </header>
+    <div class="meter">
+      <svg viewBox="0 0 120 200" class="can can-meter" role="img" aria-labelledby="meter-label">
+        <defs>
+          <clipPath id="can-clip"><path d="M22 18h76l6 14v144l-6 14H22l-6-14V32z"/></clipPath>
+        </defs>
+        <path class="can-body" d="M22 18h76l6 14v144l-6 14H22l-6-14V32z"/>
+        <g clip-path="url(#can-clip)">
+          <g id="liquid" class="liquid">
+            <rect x="0" y="0" width="120" height="200" class="liquid-fill"/>
+            <path class="liquid-top" d="M0 0q15 -6 30 0t30 0t30 0t30 0v6H0z"/>
+          </g>
+        </g>
+        <path class="can-rim" d="M28 10h64l6 8H22z"/>
+        <path class="can-outline" d="M22 18h76l6 14v144l-6 14H22l-6-14V32z"/>
+      </svg>
+      <div class="meter-text">
+        <p class="points"><span id="home-points">0</span><span class="unit">point</span></p>
+        <p id="meter-label" class="goal-line">Point til næste gratis produkt</p>
+        <button class="link" id="home-change-goal" type="button">Skift mål</button>
+      </div>
+    </div>
+    <button class="btn btn-primary btn-wide" data-go="scan" type="button">Scan et produkt</button>
+    <h2 class="section-title">Seneste</h2>
+    <ol id="home-recent" class="list"></ol>
+  </section>
+
+  <!-- Scan -->
+  <section id="view-scan" class="view" hidden>
+    <header class="top"><h1 class="page-title">Scan stregkoden</h1></header>
+    <p class="lead">Hold stregkoden på dåsen eller indpakningen inden for rammen.</p>
+    <div class="camera" id="camera">
+      <div id="reader" class="reader"></div>
+      <p id="camera-status" class="camera-status">Starter kamera …</p>
+    </div>
+    <details class="manual">
+      <summary>Indtast stregkoden i stedet</summary>
+      <form id="manual-form" class="row-form">
+        <input id="manual-code" inputmode="numeric" pattern="[0-9]{8,13}" maxlength="13" placeholder="13 cifre under stregkoden" aria-label="Stregkode">
+        <button class="btn btn-secondary" type="submit">Tilføj</button>
+      </form>
+    </details>
+    <p class="fine">Til brugertest: <a href="testkoder.html" target="_blank" rel="noopener">åbn testkoder</a> på en anden skærm og scan dem.</p>
+  </section>
+
+  <!-- Belønninger -->
+  <section id="view-rewards" class="view" hidden>
+    <header class="top"><h1 class="page-title">Gratis produkter</h1></header>
+    <p class="lead">Du har <strong id="rewards-points">0</strong> point.</p>
+    <ul id="rewards-list" class="rewards"></ul>
+    <h2 class="section-title">Dine kuponer</h2>
+    <ul id="coupons-list" class="list"></ul>
+  </section>
+
+  <!-- Profil -->
+  <section id="view-profile" class="view" hidden>
+    <header class="top"><h1 class="page-title">Profil</h1></header>
+    <dl class="facts">
+      <div><dt>Navn</dt><dd id="profile-name"></dd></div>
+      <div><dt>Medlem siden</dt><dd id="profile-since"></dd></div>
+      <div><dt>Scanninger i alt</dt><dd id="profile-scans"></dd></div>
+    </dl>
+    <label class="check">
+      <input id="profile-marketing" type="checkbox">
+      <span>Send mig tilbud og nyheder</span>
+    </label>
+    <h2 class="section-title">Sådan virker det</h2>
+    <ul class="rules">
+      <li>Hvert produkt giver point: NOCCO og Barebells 50 point, Vitamin Well og NOBE 40 point.</li>
+      <li>Du kan scanne op til 5 produkter om dagen.</li>
+      <li>Det samme produkt kan ikke scannes to gange inden for et minut.</li>
+    </ul>
+    <h2 class="section-title">Brugertest</h2>
+    <label class="check">
+      <input id="profile-testmode" type="checkbox">
+      <span>Testtilstand: ingen daglig grænse</span>
+    </label>
+    <button class="btn btn-danger" id="profile-reset" type="button">Slet mine data og start forfra</button>
+    <p class="fine">Koncept til et bachelorprojekt. Ikke en officiel Vitamin Well-app. Kuponerne kan ikke bruges i butikker.</p>
+  </section>
+
+  <!-- Dialog -->
+  <dialog id="dialog" class="dialog">
+    <div class="dialog-body" id="dialog-body"></div>
+    <form method="dialog"><button class="btn btn-primary btn-wide" id="dialog-close">OK</button></form>
+  </dialog>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Tabs -->
+  <nav class="tabs" id="tabs" hidden aria-label="Hovedmenu">
+    <button data-go="home" type="button">Hjem</button>
+    <button data-go="rewards" type="button">Belønninger</button>
+    <button data-go="scan" type="button" class="tab-scan">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>
+      <span>Scan</span>
+    </button>
+    <button data-go="profile" type="button">Profil</button>
+  </nav>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="can-shape" viewBox="0 0 120 200">
+    <path d="M28 10h64l6 8H22z" fill="#13213A"/>
+    <path d="M22 18h76l6 14v144l-6 14H22l-6-14V32z" fill="#fff" stroke="#13213A" stroke-width="3"/>
+    <path d="M16 110h88v66l-6 14H22l-6-14z" fill="#FFC53D"/>
+    <path d="M22 18h76l6 14v144l-6 14H22l-6-14V32z" fill="none" stroke="#13213A" stroke-width="3"/>
+  </symbol>
+</svg>
+
+<script src="app.js"></script>
+</body>
+</html>
